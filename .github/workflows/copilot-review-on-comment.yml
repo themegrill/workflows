@@ -24,7 +24,12 @@ on:
 
 jobs:
   assign-copilot:
-    if: github.event_name == 'pull_request_target' && github.event.action == 'opened'
+    # Skip drafts; a draft gets its review when marked ready_for_review. The
+    # caller must list `ready_for_review` in its pull_request_target types.
+    if: >-
+      github.event_name == 'pull_request_target' &&
+      (github.event.action == 'opened' || github.event.action == 'ready_for_review') &&
+      github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
       # Poll rather than check-once -- Copilot can take over a minute to
