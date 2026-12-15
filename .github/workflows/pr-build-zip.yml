@@ -93,6 +93,17 @@ on:
         type: string
         required: false
         default: ''
+      extra-zip-all:
+        description: |
+          Only with extra-zip-glob. false (default): the first match is the one
+          extra ZIP, and no match fails the build (today's behaviour). true:
+          EVERY match is uploaded and listed in the comment, and no match at
+          all is fine (nothing extra to list). For a monorepo whose build
+          command zips only the add-ons a PR changed, so a PR that touches an
+          add-on gets that add-on's ZIP next to the main one.
+        type: boolean
+        required: false
+        default: false
       artifact-prefix:
         description: 'Storage key prefix. Defaults to the repository name.'
         type: string
@@ -336,7 +347,7 @@ jobs:
 
       - name: Locate the extra ZIP
         id: zip2
-        if: inputs.extra-zip-glob != ''
+        if: inputs.extra-zip-glob != '' && !inputs.extra-zip-all
         run: |
           set -euo pipefail
           # shellcheck disable=SC2086
@@ -386,7 +397,7 @@ jobs:
 
       - name: Upload extra ZIP to object storage
         id: upload2
-        if: inputs.extra-zip-glob != ''
+        if: inputs.extra-zip-glob != '' && !inputs.extra-zip-all
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.ARTIFACTS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.ARTIFACTS_SECRET }}
@@ -401,6 +412,37 @@ jobs:
           aws s3 cp "${{ steps.zip2.outputs.path }}" "s3://${{ inputs.artifacts-bucket }}/${KEY}" \
             $ENDPOINT --no-progress --content-type application/zip
           echo "url=${{ inputs.public-base-url }}/${KEY}" >> "$GITHUB_OUTPUT"
+
+      # extra-zip-all: upload every ZIP the extra glob matches (maybe none) and
+      # write one "name<TAB>size<TAB>url" line each to extra-zips.tsv, which the
+      # comment and the run summary read below.
+      - name: Upload all extra ZIPs to object storage
+        id: upload-all
+        if: inputs.extra-zip-glob != '' && inputs.extra-zip-all
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.ARTIFACTS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.ARTIFACTS_SECRET }}
+          AWS_DEFAULT_REGION: ${{ inputs.s3-region }}
+          EXTRA_GLOB: ${{ inputs.extra-zip-glob }}
+          S3_ENDPOINT: ${{ inputs.s3-endpoint }}
+          BUCKET: ${{ inputs.artifacts-bucket }}
+          BASE_URL: ${{ inputs.public-base-url }}
+          KEY_DIR: ${{ steps.key.outputs.dir }}
+        run: |
+          set -euo pipefail
+          : > extra-zips.tsv
+          ENDPOINT=""
+          if [ -n "$S3_ENDPOINT" ]; then
+            ENDPOINT="--endpoint-url $S3_ENDPOINT"
+          fi
+          # shellcheck disable=SC2086
+          for ZIP in $(ls -1 $EXTRA_GLOB 2>/dev/null || true); do
+            NAME=$(basename "$ZIP")
+            aws s3 cp "$ZIP" "s3://${BUCKET}/${KEY_DIR}/${NAME}" \
+              $ENDPOINT --no-progress --content-type application/zip
+            printf '%s\t%s\t%s\n' "$NAME" "$(du -h "$ZIP" | cut -f1)" "${BASE_URL}/${KEY_DIR}/${NAME}" >> extra-zips.tsv
+          done
+          echo "Extra ZIPs uploaded: $(wc -l < extra-zips.tsv | tr -d ' ')"
 
       # Optional extra. Must never break the build comment: both steps are
       # continue-on-error, and the comment simply omits the link if there is none.
@@ -476,6 +518,15 @@ jobs:
                 echo "**[:arrow_down: Download ${{ steps.zip2.outputs.name }}](${{ steps.upload2.outputs.url }})** (${{ steps.zip2.outputs.size }})"
               fi
             fi
+            if [ -s extra-zips.tsv ]; then
+              while IFS=$'\t' read -r NAME SIZE URL; do
+                if [ -n "$EXTRA_LABEL" ]; then
+                  echo "**${EXTRA_LABEL}: [:arrow_down: Download ${NAME}](${URL})** (${SIZE})"
+                else
+                  echo "**[:arrow_down: Download ${NAME}](${URL})** (${SIZE})"
+                fi
+              done < extra-zips.tsv
+            fi
             if [ -n "$PREVIEW_URL" ]; then
               echo ""
               echo "**[:rocket: Try this PR in a live test site]($PREVIEW_URL)** (a fresh WordPress opens in your browser with this build installed and you logged in as admin; it resets when you close the tab)"
@@ -512,6 +563,12 @@ jobs:
             if [ -n "${{ steps.zip2.outputs.name }}" ]; then
               echo "| Extra ZIP | ${{ steps.zip2.outputs.name }} (${{ steps.zip2.outputs.size }}) |"
               echo "| Extra Download | ${{ steps.upload2.outputs.url }} |"
+            fi
+            if [ -s extra-zips.tsv ]; then
+              while IFS=$'\t' read -r NAME SIZE URL; do
+                echo "| Extra ZIP | ${NAME} (${SIZE}) |"
+                echo "| Extra Download | ${URL} |"
+              done < extra-zips.tsv
             fi
             if [ -n "$PREVIEW_URL" ]; then
               echo "| Preview | [Open live test site]($PREVIEW_URL) |"
