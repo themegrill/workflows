@@ -256,7 +256,8 @@ jobs:
           COMMENTER: ${{ github.event.comment.user.login }}
           MIN_PERMISSION: ${{ inputs.min-permission }}
         run: |
-          set -euo pipefail
+          # no pipefail: `echo | grep -q` below would SIGPIPE on long messages
+          set -eu
           write_outputs() {
             { echo "sha=$SHA"; echo "head-ref=$HEAD_REF"; echo "pr=$PR"; } >> "$GITHUB_OUTPUT"
           }
