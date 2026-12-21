@@ -266,7 +266,8 @@ jobs:
             export GH_TOKEN="$BOT_TOKEN"
             reply() { gh api "repos/$REPO/issues/$PR/comments" -f body="$1" --silent; }
 
-            LEVEL=$(gh api "repos/$REPO/collaborators/${COMMENTER}/permission" --jq .permission)
+            # role_name, not .permission: the latter folds maintain into write and triage into read.
+            LEVEL=$(gh api "repos/$REPO/collaborators/${COMMENTER}/permission" --jq .role_name)
             rank() { case "$1" in admin) echo 4;; maintain) echo 3;; write) echo 2;; triage) echo 1;; *) echo 0;; esac; }
             if [ "$(rank "$LEVEL")" -lt "$(rank "$MIN_PERMISSION")" ]; then
               echo "proceed=false" >> "$GITHUB_OUTPUT"
