@@ -319,7 +319,7 @@ jobs:
           submodules: ${{ inputs.checkout-submodules }}
 
       - name: Set up PHP ${{ inputs.php-version }}
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: ${{ inputs.php-version }}
           tools: composer
@@ -329,7 +329,7 @@ jobs:
       # overrides the install step below.
       - name: Set up pnpm
         if: inputs.package-manager == 'pnpm'
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: ${{ inputs.pnpm-version }}
 
@@ -551,7 +551,7 @@ jobs:
       # Match by author + marker, never comment.user.type == 'Bot' -- a
       # machine user account is type "User", so that check never matches.
       - name: Find previous bot comment
-        uses: peter-evans/find-comment@v3
+        uses: peter-evans/find-comment@3eae4d37986fb5a8592848f6a574fdf654e61f9e # v3
         id: find
         if: needs.gate.outputs.pr != ''
         with:
@@ -609,7 +609,7 @@ jobs:
           } > comment-body.md
 
       - name: Post or update the PR comment
-        uses: peter-evans/create-or-update-comment@v4
+        uses: peter-evans/create-or-update-comment@71345be0265236311c031f5c7866368bd1eff043 # v4
         if: needs.gate.outputs.pr != ''
         with:
           token: ${{ secrets.BOT_TOKEN }}
