@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -133,7 +133,7 @@ jobs:
       # !cancelled(): still run when PHPCS failed, so one tool's failure never hides the other's.
       - name: Set up Node
         if: ${{ !cancelled() && inputs.run-eslint && steps.changed.outputs.js_count != '0' && steps.changed.outputs.has_eslint_config == 'true' }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ inputs.node-version }}
 
