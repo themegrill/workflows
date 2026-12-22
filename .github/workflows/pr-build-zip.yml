@@ -436,6 +436,7 @@ jobs:
         id: key
         env:
           HEAD_REF: ${{ needs.gate.outputs.head-ref }}
+          ARTIFACTS_SECRET: ${{ secrets.ARTIFACTS_SECRET }}
         run: |
           set -euo pipefail
           SHA8=$(echo "${{ needs.gate.outputs.sha }}" | cut -c1-8)
@@ -443,7 +444,11 @@ jobs:
           PREFIX="${{ inputs.artifact-prefix }}"
           [ -n "$PREFIX" ] || PREFIX="${{ github.event.repository.name }}"
           echo "sha8=$SHA8" >> "$GITHUB_OUTPUT"
-          echo "dir=${PREFIX}-${BRANCH}" >> "$GITHUB_OUTPUT"
+          # The bucket is public-read and holds paid Pro builds, so repo+branch alone
+          # must not be enough to build the URL. Keyed on the secret: unguessable,
+          # yet stable per branch so a new push still overwrites the same object.
+          HASH=$(printf '%s' "$GITHUB_REPOSITORY/$PREFIX/$BRANCH" | openssl dgst -sha256 -hmac "$ARTIFACTS_SECRET" | awk '{print substr($NF,1,16)}')
+          echo "dir=${PREFIX}-${BRANCH}-${HASH}" >> "$GITHUB_OUTPUT"
 
       - name: Upload ZIP to object storage
         id: upload
