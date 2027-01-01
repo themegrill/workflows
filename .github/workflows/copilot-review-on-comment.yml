@@ -25,11 +25,18 @@ on:
 jobs:
   assign-copilot:
     # Skip drafts; a draft gets its review when marked ready_for_review. The
-    # caller must list `ready_for_review` in its pull_request_target types.
+    # caller must list `ready_for_review` in its event types.
+    #
+    # Callers should use `pull_request`: GitHub blocks `pull_request_target` in
+    # public repos by default. `pull_request` gives no secrets to PRs from forks
+    # or Dependabot, so those are skipped; a comment still works for them.
     if: >-
-      github.event_name == 'pull_request_target' &&
       (github.event.action == 'opened' || github.event.action == 'ready_for_review') &&
-      github.event.pull_request.draft == false
+      github.event.pull_request.draft == false &&
+      (github.event_name == 'pull_request_target' ||
+       (github.event_name == 'pull_request' &&
+        github.actor != 'dependabot[bot]' &&
+        github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     steps:
       # Poll rather than check-once -- Copilot can take over a minute to
